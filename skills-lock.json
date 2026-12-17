@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "skills": {
+    "spritecook-animate-assets": {
+      "source": "spritecook/skills",
+      "sourceType": "github",
+      "skillPath": "skills/spritecook-animate-assets/SKILL.md",
+      "computedHash": "51aa5d9cff6608ccec880fcad8698911ce6d32c368a57602fe63a93f81172df5"
+    },
+    "spritecook-generate-sprites": {
+      "source": "spritecook/skills",
+      "sourceType": "github",
+      "skillPath": "skills/spritecook-generate-sprites/SKILL.md",
+      "computedHash": "f121250b0e75654dcdf6ff25de17fe00280a6e7a14542f4529dd323029aea182"
+    },
+    "spritecook-workflow-essentials": {
+      "source": "spritecook/skills",
+      "sourceType": "github",
+      "skillPath": "skills/spritecook-workflow-essentials/SKILL.md",
+      "computedHash": "1fb731e80fc3b0d223408df191d144b50dab42503e95c544579d5e7f05adc7c2"
+    }
+  }
+}

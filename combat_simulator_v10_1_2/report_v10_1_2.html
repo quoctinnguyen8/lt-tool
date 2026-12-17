@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Combat Simulator v10.1.2 — Report Buff/Debuff -50%</title>
+<style>
+:root {
+    --bg: #0f1218; --panel: #1a1f2b; --border: #2a3142;
+    --text: #e6e8ee; --muted: #8a93a6; --accent: #ffcf3f;
+    --s: #ff5e7a; --r: #6aa7ff; --p: #58e58a;
+    --ok: #4ade80; --warn: #ff6b35; --bad: #ff3b3b;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+    line-height: 1.5; min-height: 100vh; }
+header { background: linear-gradient(135deg, #1a1f2b 0%, #0f1218 100%);
+    border-bottom: 2px solid var(--accent); padding: 20px 28px; position: sticky; top: 0; z-index: 10; }
+header h1 { font-size: 22px; } header h1 span { color: var(--accent); }
+header p { color: var(--muted); font-size: 12px; margin-top: 2px; }
+nav { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+nav a { color: var(--muted); text-decoration: none; font-size: 11px;
+    padding: 4px 12px; border: 1px solid var(--border); border-radius: 14px; transition: all 0.2s; }
+nav a:hover, nav a.active { color: var(--accent); border-color: var(--accent); background: rgba(255,207,63,0.08); }
+main { max-width: 1500px; margin: 0 auto; padding: 20px 28px 60px; }
+.section { background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 20px 24px; margin-bottom: 20px; }
+.section h2 { color: var(--accent); font-size: 14px; text-transform: uppercase;
+    letter-spacing: 1px; margin-bottom: 16px; }
+.section h3 { color: var(--text); font-size: 13px; margin: 20px 0 10px; }
+.section p.note { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+.scroll-x { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 11px; white-space: nowrap; }
+th, td { padding: 4px 7px; text-align: center; border-bottom: 1px solid var(--border); }
+th { background: #0f1218; color: var(--muted); font-weight: 600;
+    text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px; }
+th:first-child, td:first-child { text-align: left; font-weight: 600; }
+.s { color: var(--s); } .r { color: var(--r); } .p { color: var(--p); }
+.ok { color: var(--ok); font-weight: 600; } .warn { color: var(--warn); } .bad { color: var(--bad); font-weight: 600; }
+.zero { color: var(--muted); } .neg { color: var(--warn); } .pos { color: var(--ok); }
+.highlight { background: rgba(255,207,63,0.08); }
+.kpi { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.kpi div { flex: 1; min-width: 180px; background: #0f1218; border: 1px solid var(--border);
+    border-radius: 6px; padding: 10px 14px; text-align: center; }
+.kpi b { display: block; font-size: 20px; } .kpi span { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+footer { color: var(--muted); text-align: center; font-size: 11px; padding: 20px; }
+</style>
+</head>
+<body>
+<header>
+    <h1>🐾 Ling Thú — Combat Simulator <span>v10.1.2</span> · Buff/Debuff −50%</h1>
+    <p>Tất cả hiệu ứng buff &amp; debuff giảm 50% so với v10.1: COUNTER ÷2, MIRROR ÷2, PASSIVE (crit/guard/heal) ÷2. Chỉ số gốc, công thức dmg, TARGET_TURNS giữ nguyên.</p>
+    <nav>
+        <a href="#kpi">🎯 Tổng quan</a>
+        <a href="#turn">⚔️ Số lượt trung bình (Mirror)</a>
+        <a href="#counter">🏆 Winrate &amp; HP còn lại (Counter)</a>
+        <a href="#config">📋 Bảng số v10.1.2</a>
+    </nav>
+</header>
+<main id="content"></main>
+<footer>Combat Simulator v10.1.2 · Ling Thú Ecosystem · N=2000/sim · chạy ngay trong trình duyệt</footer>
+
+<script>
+// ═══════════ EMBEDDED ENGINE v10.1.2 (buff/debuff giảm 50%) ═══════════
+const STATS_CFG = {
+    SCISSORS: { base: { hp: 90, atk: 18, def: 2, luck: 7 }, growth: { hp: [10,14,10,18], atk: [1.5,2.0,1.0,1.4], def: [0.10,0.15,0.10,0.15], luck: [0.7,0.9,0.5,0.7] } },
+    ROCK: { base: { hp: 110, atk: 13, def: 7, luck: 4 }, growth: { hp: [12,16,24,20], atk: [0.9,1.2,1.4,1.1], def: [0.5,0.6,1.1,0.6], luck: [0.25,0.25,0.35,0.25] } },
+    PAPER: { base: { hp: 100, atk: 14, def: 4, luck: 6 }, growth: { hp: [14,18,14,22], atk: [1.1,1.3,1.0,1.1], def: [0.2,0.25,0.2,0.25], luck: [0.7,0.5,0.4,0.5] } }
+};
+
+// PASSIVE ÷2 (bonus/rate so với v10.1)
+const PASSIVE = {
+    scissorsCritLow:  {1:1.05,5:1.06,10:1.07,15:1.085,20:1.10,25:1.11,30:1.12,35:1.1225,40:1.125},
+    scissorsCritHigh: {1:1.10,5:1.125,10:1.15,15:1.175,20:1.20,25:1.215,30:1.23,35:1.24,40:1.25},
+    rockGuardBase:    {1:0.05,5:0.065,10:0.08,15:0.095,20:0.11,25:0.125,30:0.135,35:0.145,40:0.15},
+    rockGuardLowHp:   {1:0.10,5:0.135,10:0.17,15:0.20,20:0.23,25:0.25,30:0.27,35:0.285,40:0.30},
+    paperHealBase:    {1:0.10,5:0.115,10:0.13,15:0.145,20:0.16,25:0.175,30:0.185,35:0.195,40:0.20},
+    paperHealLowHp:   {1:0.20,5:0.24,10:0.28,15:0.31,20:0.34,25:0.36,30:0.375,35:0.39,40:0.40}
+};
+
+// COUNTER ÷2 so với v10.1
+const COUNTER = {
+    rock_vs_scissors: {
+        hp:   {1:2.5,5:6,10:12,15:19.5,20:27,25:27,30:27,35:27,40:27},
+        atk:  {1:0,5:0,10:0,15:0,20:0,25:0,30:0,35:0,40:0},
+        def:  {1:0.5,5:2.5,10:5.75,15:8.75,20:12.35,25:12.35,30:12.35,35:12.35,40:12.35},
+        luck: {1:0,5:0,10:0,15:0,20:0,25:0,30:0,35:0,40:0}
+    },
+    scissors_vs_paper: {
+        hp:   {1:0,5:0,10:0,15:0,20:0,25:0,30:0,35:0,40:0},
+        atk:  {1:0.25,5:0.7,10:2.9,15:5.55,20:6.9,25:10.15,30:15.95,35:15.95,40:15.95},
+        def:  {1:0,5:0,10:0,15:0,20:0,25:0,30:0,35:0,40:0},
+        luck: {1:0.5,5:1,10:3.7,15:5.4,20:5.4,25:8.65,30:12.4,35:12.4,40:12.4}
+    },
+    paper_vs_rock: {
+        hp:   {1:2.5,5:7.5,10:7.5,15:7.5,20:7.5,25:78,30:161.5,35:161.5,40:161.5},
+        atk:  {1:0,5:0,10:0,15:0,20:0,25:0,30:0,35:0,40:0},
+        def:  {1:0,5:0,10:0,15:0,20:0,25:0,30:0,35:0,40:0},
+        luck: {1:0.5,5:1,10:1,15:1,20:1,25:10,30:19.6,35:19.6,40:19.6}
+    }
+};
+
+// MIRROR ÷2 so với v10.1
+const MIRROR = {
+    SCISSORS: {
+        hp:   {1:0,5:0,10:0,15:0,20:0,25:0,30:0,35:0,40:0},
+        atk:  {1:-1.17,5:-1.68,10:-3.70125,15:-4.87625,20:-7.59625,25:-8.89875,30:-10.30125,35:-11.47375,40:-13.02375},
+        def:  {1:0,5:0,10:0,15:0,20:0,25:0,30:0,35:0,40:0},
+        luck: {1:0,5:0,10:0,15:0,20:0,25:0,30:0,35:0,40:0}
+    },
+    ROCK: {
+        hp:   {1:0,5:0,10:0,15:0,20:0,25:0,30:0,35:0,40:0},
+        atk:  {1:0,5:0,10:0,15:0,20:0,25:0,30:0,35:0,40:0},
+        def:  {1:-3.465,5:-3.4425,10:-4.0825,15:-4.45875,20:-5.1625,25:-7.475,30:-9.90375,35:-9.135,40:-7.67625},
+        luck: {1:0,5:0,10:0,15:0,20:0,25:0,30:0,35:0,40:0}
+    },
+    PAPER: {
+        hp:   {1:-30,5:-47.19,10:-68.365,15:-92.43,20:-109.62,25:-121.38,30:-131.04,35:-144.32,40:-153.2},
+        atk:  {1:-4.2,5:-5.566,10:-7.22975,15:-8.892,20:-9.963,25:-10.6845,30:-11.256,35:-11.528,40:-11.58},
+        def:  {1:-1.2,5:-1.452,10:-1.7545,15:-2.07675,20:-2.241,25:-2.3715,30:-2.472,35:-2.53,40:-2.56},
+        luck: {1:-1.8,5:-2.662,10:-3.72075,15:-4.329,20:-4.671,25:-4.9215,30:-5.112,35:-5.236,40:-5.26}
+    }
+};
+
+const TARGET_TURNS = {
+    SCISSORS: {1:7.0,5:8.0,10:8.8,15:9.5,20:10.2,25:11.0,30:11.8,35:12.8,40:14.0},
+    ROCK:     {1:8.5,5:9.8,10:10.8,15:11.8,20:12.8,25:14.0,30:15.2,35:16.5,40:18.0},
+    PAPER:    {1:7.5,5:8.5,10:9.5,15:10.5,20:11.5,25:12.5,30:13.5,35:14.8,40:16.0}
+};
+
+const MS = [1,5,10,15,20,25,30,35,40];
+const EL = ['SCISSORS','ROCK','PAPER'];
+const N = 2000;
+
+function phaseIdx(lv) { return lv <= 10 ? 0 : lv <= 20 ? 1 : lv <= 30 ? 2 : 3; }
+function statsAtLv(el, lv) {
+    const c = STATS_CFG[el];
+    let hp = c.base.hp, atk = c.base.atk, def = c.base.def, luck = c.base.luck;
+    for (let l = 2; l <= lv; l++) { const p = phaseIdx(l); hp += c.growth.hp[p]; atk += c.growth.atk[p]; def += c.growth.def[p]; luck += c.growth.luck[p]; }
+    return { element: el, level: lv, hp: Math.round(hp*10)/10, maxHp: Math.round(hp*10)/10, atk: Math.round(atk*10)/10, def: Math.round(def*10)/10, luck: Math.round(luck*10)/10 };
+}
+function drRate(def) { if (def <= 0) return 0; return Math.max(0, Math.min(0.95, 1 - Math.pow(0.98, Math.pow(def, 0.8)))); }
+function passiveChance(luck) { if (luck <= 0) return 0; return Math.max(0, Math.min(0.90, 1 - Math.pow(0.99, Math.pow(luck, 0.75)))); }
+function lutAt(t, lv) {
+    const k = Object.keys(t).map(Number).sort((a,b)=>a-b);
+    if (lv <= k[0]) return t[k[0]];
+    if (lv >= k[k.length-1]) return t[k[k.length-1]];
+    for (let i = 0; i < k.length-1; i++) if (lv >= k[i] && lv <= k[i+1]) return t[k[i]] + (t[k[i+1]]-t[k[i]]) * (lv-k[i])/(k[i+1]-k[i]);
+    return t[k[k.length-1]];
+}
+function zeroLut() { return {1:0,5:0,10:0,15:0,20:0,25:0,30:0,35:0,40:0}; }
+function applyDelta(actor, d, lv) {
+    actor.hp = Math.max(0, actor.hp + lutAt(d.hp, lv)); actor.maxHp = Math.max(1, actor.maxHp + lutAt(d.hp, lv));
+    actor.atk = Math.max(0, actor.atk + lutAt(d.atk, lv)); actor.def = Math.max(0, actor.def + lutAt(d.def, lv)); actor.luck = Math.max(0, actor.luck + lutAt(d.luck, lv));
+}
+function prepareFight(a, b) {
+    const A = {...a, maxHp: a.hp}, B = {...b, maxHp: b.hp};
+    if (A.element === 'ROCK' && B.element === 'SCISSORS') applyDelta(A, COUNTER.rock_vs_scissors, A.level);
+    else if (B.element === 'ROCK' && A.element === 'SCISSORS') applyDelta(B, COUNTER.rock_vs_scissors, B.level);
+    else if (A.element === 'SCISSORS' && B.element === 'PAPER') applyDelta(A, COUNTER.scissors_vs_paper, A.level);
+    else if (B.element === 'SCISSORS' && A.element === 'PAPER') applyDelta(B, COUNTER.scissors_vs_paper, B.level);
+    else if (A.element === 'PAPER' && B.element === 'ROCK') applyDelta(A, COUNTER.paper_vs_rock, A.level);
+    else if (B.element === 'PAPER' && A.element === 'ROCK') applyDelta(B, COUNTER.paper_vs_rock, B.level);
+    if (A.element === B.element) { applyDelta(A, MIRROR[A.element], A.level); applyDelta(B, MIRROR[B.element], B.level); }
+    return { A, B };
+}
+function attackOnce(atk, def) {
+    let dmg = atk.atk * (1 - drRate(def.def));
+    let crit = false;
+    if (atk.element === 'SCISSORS' && Math.random() < passiveChance(atk.luck)) {
+        const high = atk.hp / atk.maxHp > 0.75;
+        dmg *= lutAt(high ? PASSIVE.scissorsCritHigh : PASSIVE.scissorsCritLow, atk.level); crit = true;
+    }
+    let guard = false;
+    if (def.element === 'ROCK' && Math.random() < passiveChance(def.luck)) {
+        const low = def.hp / def.maxHp < 0.30;
+        dmg *= 1 - lutAt(low ? PASSIVE.rockGuardLowHp : PASSIVE.rockGuardBase, def.level); guard = true;
+    }
+    const dealt = Math.max(0, Math.floor(dmg));
+    def.hp = Math.max(0, def.hp - dealt);
+    let heal = 0;
+    if (def.element === 'PAPER' && def.hp > 0 && dealt > 0 && Math.random() < passiveChance(def.luck)) {
+        const low = def.hp / def.maxHp < 0.25;
+        const rate = lutAt(low ? PASSIVE.paperHealLowHp : PASSIVE.paperHealBase, def.level);
+        heal = Math.max(1, Math.floor(dealt * rate));
+        def.hp = Math.min(def.maxHp, def.hp + heal);
+    }
+    return { dealt, crit, guard, heal };
+}
+function simulateBattle(aEl, bEl, lv, goFirst) {
+    const sa = statsAtLv(aEl, lv), sb = statsAtLv(bEl, lv);
+    const prep = prepareFight(goFirst === 'B' ? sb : sa, goFirst === 'B' ? sa : sb);
+    const atk1 = prep.A, atk2 = prep.B;
+    const aObj = goFirst === 'B' ? atk2 : atk1, bObj = goFirst === 'B' ? atk1 : atk2;
+    let turns = 0;
+    while (turns < 100 && atk1.hp > 0 && atk2.hp > 0) {
+        turns++;
+        attackOnce(atk1, atk2);
+        if (atk2.hp <= 0) break;
+        attackOnce(atk2, atk1);
+    }
+    let winner;
+    if (atk1.hp > 0 && atk2.hp <= 0) winner = goFirst === 'B' ? 'B' : 'A';
+    else if (atk2.hp > 0 && atk1.hp <= 0) winner = goFirst === 'B' ? 'A' : 'B';
+    else if (atk1.hp > atk2.hp) winner = goFirst === 'B' ? 'B' : 'A';
+    else if (atk2.hp > atk1.hp) winner = goFirst === 'B' ? 'A' : 'B';
+    else winner = 'DRAW';
+    const w = winner === 'A' ? aObj : (winner === 'B' ? bObj : null);
+    return { winner, turns, hpRatio: w ? w.hp / w.maxHp : 0 };
+}
+function runBattles(aEl, bEl, lv, goFirst) {
+    let wins = 0, hpSum = 0, turnSum = 0;
+    for (let i = 0; i < N; i++) {
+        const r = simulateBattle(aEl, bEl, lv, goFirst);
+        turnSum += r.turns;
+        if (r.winner === 'A') { wins++; hpSum += r.hpRatio; }
+    }
+    return { wr: wins / N * 100, avgHp: wins > 0 ? hpSum / wins * 100 : 0, avgTurns: turnSum / N };
+}
+
+// ═══════════ UI ═══════════
+const n1 = x => Number(x).toFixed(1);
+const EL_NAME = {SCISSORS:'✂️ Kéo',ROCK:'🔨 Búa',PAPER:'📄 Bao'};
+const EL_COLOR = {SCISSORS:'var(--s)',ROCK:'var(--r)',PAPER:'var(--p)'};
+const STATS = ['hp','atk','def','luck'];
+const STAT_LABEL = {hp:'HP',atk:'ATK',def:'DEF',luck:'LUCK'};
+const COUNTER_PAIRS = [
+    { key: 'rock_vs_scissors', name: '🔨 Búa vs ✂️ Kéo', counter: 'ROCK', victim: 'SCISSORS' },
+    { key: 'scissors_vs_paper', name: '✂️ Kéo vs 📄 Bao', counter: 'SCISSORS', victim: 'PAPER' },
+    { key: 'paper_vs_rock', name: '📄 Bao vs 🔨 Búa', counter: 'PAPER', victim: 'ROCK' }
+];
+const tMark = (v, t, tol) => Math.abs(v - t) <= tol ? '<span class="ok">✅</span>' : '<span class="bad">❌</span>';
+const wMark = (wr, hp) => wr >= 95 && hp >= 10 && hp <= 50 ? '<span class="ok">✅</span>' : (wr >= 95 ? '<span class="warn">⚠️</span>' : '<span class="bad">❌</span>');
+const cell = v => v === 0 ? '<span class="zero">0</span>' : v > 0 ? '<span class="pos">+'+v+'</span>' : '<span class="neg">'+v+'</span>';
+
+function build() {
+    let html = '';
+
+    // ── KPI ──
+    let tPass = 0, wrPass = 0, wrTot = 0, hpPass = 0, hpTot = 0;
+    for (const lv of MS) {
+        const tol = lv < 10 ? 1.0 : 0.7;
+        for (const el of EL) {
+            const r = runBattles(el, el, lv, 'A');
+            if (Math.abs(r.avgTurns - TARGET_TURNS[el][lv]) <= tol) tPass++;
+        }
+    }
+    for (const cp of COUNTER_PAIRS) for (const lv of MS) {
+        if (lv < 10) continue;
+        const a = runBattles(cp.counter, cp.victim, lv, 'A');
+        const b = runBattles(cp.counter, cp.victim, lv, 'B');
+        const rv = runBattles(cp.victim, cp.counter, lv, 'A');
+        const w2 = 100 - rv.wr;
+        wrTot += 2; hpTot += 2;
+        if (a.wr >= 95) wrPass++; if (w2 >= 95) wrPass++;
+        if (a.avgHp >= 10 && a.avgHp <= 50) hpPass++; if (b.avgHp >= 10 && b.avgHp <= 50) hpPass++;
+    }
+    html += '<section class="section" id="kpi"><h2>🎯 Tổng quan v10.1.2 (buff/debuff −50%)</h2>';
+    html += `<div class="kpi">
+        <div><b style="color:var(--accent)">${tPass}/27</b><span>Lượt đánh đạt target</span></div>
+        <div><b style="color:var(--ok)">${wrPass}/${wrTot}</b><span>Winrate ≥95% (Lv10+)</span></div>
+        <div><b style="color:var(--ok)">${hpPass}/${hpTot}</b><span>HP còn lại 10-50%</span></div>
+        <div><b>N=${N}</b><span>Số trận mỗi simulation</span></div>
+    </div>`;
+    html += '<p class="note">So với v10.1: 26/27 turn, 42/42 WR, 42/42 HP. Giảm buff/debuff 50% làm suy yếu mạnh: Bao khắc chế Búa Lv.25-40 vỡ (WR tụt), Búa khắc chế Kéo khi đi sau Lv.15-20 vỡ.</p></section>';
+
+    // ── TURNS ──
+    html += '<section class="section" id="turn"><h2>⚔️ Số lượt đánh trung bình (cùng hệ — Mirror)</h2>';
+    html += '<div class="scroll-x"><table><thead><tr><th>Lv</th>';
+    for (const el of EL) html += `<th style="color:${EL_COLOR[el]}">${EL_NAME[el]} — thực tế</th><th style="color:${EL_COLOR[el]}">Target</th><th>Kết quả</th>`;
+    html += '</tr></thead><tbody>';
+    for (const lv of MS) {
+        const tol = lv < 10 ? 1.0 : 0.7;
+        html += `<tr><td>Lv.${lv}</td>`;
+        for (const el of EL) {
+            const r = runBattles(el, el, lv, 'A');
+            const t = TARGET_TURNS[el][lv];
+            html += `<td>${n1(r.avgTurns)}</td><td>${n1(t)}</td><td>${tMark(r.avgTurns, t, tol)}</td>`;
+        }
+        html += '</tr>';
+    }
+    html += '</tbody></table></div></section>';
+
+    // ── COUNTER ──
+    html += '<section class="section" id="counter"><h2>🏆 Tỉ lệ thắng &amp; HP còn lại (khắc chế — Counter)</h2>';
+    for (const cp of COUNTER_PAIRS) {
+        html += `<h3>${cp.name} — bên khắc chế: ${EL_NAME[cp.counter]}</h3>`;
+        html += '<div class="scroll-x"><table><thead><tr><th>Lv</th><th>Đi trước WR%</th><th>Đi trước HP còn lại</th><th>Đi trước Lượt</th><th>Kết quả</th><th>Đi sau WR%</th><th>Đi sau HP còn lại</th><th>Đi sau Lượt</th><th>Kết quả</th></tr></thead><tbody>';
+        for (const lv of MS) {
+            const a = runBattles(cp.counter, cp.victim, lv, 'A');
+            const b = runBattles(cp.counter, cp.victim, lv, 'B');
+            const rv = runBattles(cp.victim, cp.counter, lv, 'A');
+            const w2 = 100 - rv.wr;
+            const m1 = lv >= 10 ? wMark(a.wr, a.avgHp) : '';
+            const m2 = lv >= 10 ? wMark(w2, b.avgHp) : '';
+            const note = lv < 10 ? ' <span class="zero">(pre-PvP)</span>' : '';
+            html += `<tr><td>Lv.${lv}${note}</td>
+                <td>${n1(a.wr)}%</td><td>${n1(a.avgHp)}%</td><td>${n1(a.avgTurns)}</td><td>${m1}</td>
+                <td>${n1(w2)}%</td><td>${n1(b.avgHp)}%</td><td>${n1(b.avgTurns)}</td><td>${m2}</td></tr>`;
+        }
+        html += '</tbody></table></div>';
+    }
+    html += '</section>';
+
+    // ── CONFIG ──
+    html += '<section class="section" id="config"><h2>📋 Bảng số v10.1.2 (giảm 50% so với v10.1)</h2>';
+    html += '<h3>⚡ COUNTER — buff khắc chế (÷2)</h3>';
+    for (const cp of COUNTER_PAIRS) {
+        html += `<h4 style="color:var(--muted);font-size:12px">${EL_NAME[cp.counter]} được cộng (${cp.key})</h4><div class="scroll-x"><table><thead><tr><th>Lv</th>`;
+        for (const s of STATS) html += `<th>${STAT_LABEL[s]}</th>`;
+        html += '</tr></thead><tbody>';
+        for (const lv of MS) { html += `<tr><td>Lv.${lv}</td>`; for (const s of STATS) html += `<td>${cell(COUNTER[cp.key][s][lv])}</td>`; html += '</tr>'; }
+        html += '</tbody></table></div>';
+    }
+    html += '<h3>🤝 MIRROR — debuff cùng hệ (÷2)</h3>';
+    for (const el of EL) {
+        html += `<h4 style="color:${EL_COLOR[el]};font-size:12px">${EL_NAME[el]} × ${EL_NAME[el]}</h4><div class="scroll-x"><table><thead><tr><th>Lv</th>`;
+        for (const s of STATS) html += `<th>${STAT_LABEL[s]}</th>`;
+        html += '</tr></thead><tbody>';
+        for (const lv of MS) { html += `<tr><td>Lv.${lv}</td>`; for (const s of STATS) html += `<td>${cell(MIRROR[el][s][lv])}</td>`; html += '</tr>'; }
+        html += '</tbody></table></div>';
+    }
+    html += '<h3>💠 PASSIVE — crit/guard/heal (bonus ÷2)</h3>';
+    html += '<div class="scroll-x"><table><thead><tr><th>Lv</th><th>Crit Low</th><th>Crit High</th><th>Guard Base</th><th>Guard LowHP</th><th>Heal Base</th><th>Heal LowHP</th></tr></thead><tbody>';
+    for (const lv of MS) {
+        html += `<tr><td>Lv.${lv}</td><td>${PASSIVE.scissorsCritLow[lv]}</td><td>${PASSIVE.scissorsCritHigh[lv]}</td>
+            <td>${PASSIVE.rockGuardBase[lv]}</td><td>${PASSIVE.rockGuardLowHp[lv]}</td>
+            <td>${PASSIVE.paperHealBase[lv]}</td><td>${PASSIVE.paperHealLowHp[lv]}</td></tr>`;
+    }
+    html += '</tbody></table></div></section>';
+
+    document.getElementById('content').innerHTML = html;
+}
+build();
+</script>
+</body>
+</html>
